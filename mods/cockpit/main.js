@@ -3,12 +3,13 @@
 //   rail     active view, left: crew portraits by ship (running agents, then the asleep), then ships without crew
 //   journal  active view, right: state, task or milestone, current activity, pending decision
 //   pane     active view, each pane's header: the ship and crew member (or HOST marker), pane buttons
+//   titlebar ambient view, top: drags the window and draws its buttons where the system draws none
 //   ambient  ambient view, whole window: up to eight crew cards a page, and the fleet strip
 //   assign   a popup, opened by a right-click on a ship or crew member: who serves on this ship
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, theme, panes, run, nextCommand, setAgentOrder, checking, closeOverlay } from "herdr";
+import { props, theme, panes, run, nextCommand, setAgentOrder, checking, closeOverlay, window } from "herdr";
 import {
   fleet, slots, slotOf, muster, pages, current, activeShip, inFront, callSign, goTo, handle, pollStatus, ago, LABEL,
   roster, pollRoster, pollPoses, portraitOf, shareColors, withAssigned, withUnassigned, saveRoster, openAssign,
@@ -373,6 +374,38 @@ class PaneHead {
   }
 }
 
+// ------------------------------------------------------------------ title bar
+
+// The ambient layout hides the system title bar (on GNOME Linux there is none to
+// hide); this strip is the window's: drag it, double-click to maximize, or use the
+// buttons where the platform leaves them to the layout. macOS keeps its traffic
+// lights, painted over the layout at the root's traffic_lights, so this bar leaves
+// them the room instead of drawing a second set.
+class TitleBar {
+  render() {
+    const t = theme();
+    const w = window();
+    const lights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen;
+    const control = (id, label, tip, act) => div().id(id).size(26).flex_none().flex().items_center().justify_center()
+      .rounded(6).text_color(t.dim).cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(tip)
+      .on_mouse_down("left", stop)
+      .on_click(act).child(label);
+    return h_flex().id("cockpit-titlebar").size_full().bg(t.chrome).border_b(1).border_color(t.border)
+      .pl(lights ? 76 : 12).pr(8).gap(6).items_center()
+      .child(h_flex().flex_1().min_w(0).gap(8).items_center()
+        .child(image("frame/welcome/herdr.png").size(16).rounded(4))
+        .child(txt("Herdr", 12, t.muted, 600)))
+      .when(Boolean(w?.buttons), (el) => el
+        .child(control("window-min", "−", "Minimize", () => run("window.minimize")))
+        .child(control("window-max", w.platform === "windows" ? svg(`mods/tabs/win-${w.maximized ? "restore" : "max"}.svg`).size(16) : "□",
+          w.maximized ? "Restore" : "Maximize", () => run("window.maximize")))
+        .child(control("window-close", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13),
+          "Close window", () => run("window.close"))));
+  }
+}
+
 // ------------------------------------------------------------------ ambient
 
 const TURN = 10_000; // how long a page stays up when the crew needs several
@@ -596,7 +629,7 @@ class Assign {
 
 // ------------------------------------------------------------------ the mod
 
-const ROLES = { rail: Rail, journal: Journal, pane: PaneHead, ambient: Ambient, assign: Assign };
+const ROLES = { rail: Rail, journal: Journal, pane: PaneHead, titlebar: TitleBar, ambient: Ambient, assign: Assign };
 
 export default class Cockpit extends View {
   init(p, cx) {

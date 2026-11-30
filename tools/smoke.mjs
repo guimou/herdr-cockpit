@@ -74,7 +74,7 @@ export const h_flex = () => el("h_flex");
 export const v_flex = () => el("v_flex");
 `);
 stub("herdr", `
-export const world = { spaces: [], agents: [], panes: [], shared: {}, props: {}, files: {}, ran: [], overlays: [], terminals: [], execs: [], crewDir: "", framed: [] };
+export const world = { spaces: [], agents: [], panes: [], shared: {}, props: {}, files: {}, ran: [], overlays: [], terminals: [], execs: [], crewDir: "", framed: [], win: { platform: "linux", titlebar: "none", buttons: true, maximized: false, fullscreen: false, active: true, visible: true } };
 export const spaces = () => world.spaces;
 export const agents = () => world.agents;
 export const panes = () => world.panes;
@@ -101,6 +101,7 @@ export const exec = async (command, args, options) => {
   return { code: 0, stdout: "", stderr: "" };
 };
 export const layout = () => world.layout;
+export const window = () => world.win;
 export const openOverlay = (spec) => { world.overlays.push(spec); return "o1"; };
 export const closeOverlay = () => null;
 `);
@@ -131,7 +132,7 @@ const narrowRail = () => {
   }
 };
 const everything = () => {
-  for (const role of ["rail", "journal", "ambient", null]) render(role);
+  for (const role of ["rail", "journal", "titlebar", "ambient", null]) render(role);
   for (const sp of world.spaces) render("assign", { ship: sp.id });
   render("assign", { ship: "gone" });
   narrowRail();
@@ -146,6 +147,30 @@ const check = (what, ok) => {
 // 1. An empty window.
 everything();
 check("renders with no spaces and no agents", true);
+
+// The ambient layout draws its own title bar: window controls where the system draws none.
+{
+  const ids = (win) => {
+    world.win = win;
+    world.props = { role: "titlebar" };
+    const view = new Cockpit();
+    view.init(world.props, cx);
+    const found = [];
+    const walk = (n) => {
+      if (!n || typeof n !== "object") return;
+      if (n.id) found.push(n.id);
+      for (const c of n.childList ?? []) walk(c);
+    };
+    walk(view.render(cx));
+    return found;
+  };
+  const base = { titlebar: "none", maximized: false, fullscreen: false, active: true, visible: true };
+  const linux = ids({ ...base, platform: "linux", buttons: true });
+  const mac = ids({ ...base, platform: "macos", buttons: false });
+  check("the ambient title bar draws window controls on Linux", ["window-min", "window-max", "window-close"].every((id) => linux.includes(id)));
+  check("the ambient title bar leaves the macOS traffic lights to the system", !mac.includes("window-min"));
+  world.win = { ...base, platform: "linux", buttons: true };
+}
 
 // 2. A fleet: a listed ship with two crew, a listed ship with one, an unlisted ship, a crewless ship.
 const tab = (id) => ({ id, name: "1", index: 1, active: true, panes: 2 });
