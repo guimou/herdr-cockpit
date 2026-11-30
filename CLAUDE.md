@@ -23,7 +23,7 @@ CI (`.github/workflows/ci.yml`) runs the smoke test on Node 22 and 24, `shellche
 
 ## Architecture
 
-**One mod, many roles.** `mods/cockpit/main.js` exports a single `View`; the layouts (`layouts/cockpit.json`, `layouts/cockpit-ambient.json`) place it several times with different `props.role`: `rail`, `journal`, `pane` (per-pane header), `ambient`, and `assign` (a popup opened with `openOverlay`). With no role (as under `herdr-app check`) it renders every role at once so the check covers them all.
+**One mod, many roles.** `mods/cockpit/main.js` exports a single `View`; the layouts (`layouts/cockpit.json`, `layouts/cockpit-ambient.json`) place it several times with different `props.role`: `rail`, `journal`, `pane` (per-pane header), `titlebar` (the ambient view's window bar), `ambient`, and `assign` (a popup opened with `openOverlay`). With no role (as under `herdr-app check`) it renders every role at once so the check covers them all.
 
 **Module split.** `model.js` holds the data and actions (no drawing), `ui.js` the shared drawing primitives (text, state mark, comm-feed portrait frame), `main.js` the roles, `fleet.js` the crew list, palette and ranks, `roster.js` the default ship assignments. Imports come from Herdr's modules `gpui-kit`, `gpui-base` and `herdr`; their typed API is `herdr.d.ts` in Herdr's source (`defaults/`), and the app's own `~/.config/herdr-app/AGENTS.md` explains mods. Using a `herdr` function that `tools/smoke.mjs` does not stub breaks the smoke test: add a stub there too.
 
